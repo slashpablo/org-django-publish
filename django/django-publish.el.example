@@ -1,0 +1,6 @@
+;;; .django-publish.el --- project config for org-django-publish
+;; Place this file at the root of your articles directory.
+
+((host . "azvps")
+ (path . "/var/www/mysite")
+ (venv . "/var/www/mysite/venv"))
