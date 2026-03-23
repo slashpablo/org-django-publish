@@ -12,6 +12,7 @@ Usage (called by the Emacs extension via SSH):
 import json
 import sys
 from datetime import date
+from datetime import datetime
 
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand, CommandError
@@ -24,11 +25,22 @@ class Command(BaseCommand):
     help = "Publish or update an article from an org-mode file."
 
     def add_arguments(self, parser):
-        parser.add_argument("payload", type=str, help="JSON article payload")
+        parser.add_argument(
+            "payload", nargs="?", type=str,
+            help="JSON article payload (omit to read from stdin)"
+        )
+        parser.add_argument(
+            "--stdin", action="store_true",
+            help="Read JSON payload from stdin"
+        )
 
     def handle(self, *args, **options):
+        if options.get("stdin") or not options.get("payload"):
+            raw = sys.stdin.read()
+        else:
+            raw = options["payload"]
         try:
-            data = json.loads(options["payload"])
+            data = json.loads(raw)
         except json.JSONDecodeError as e:
             raise CommandError(f"Invalid JSON payload: {e}")
 

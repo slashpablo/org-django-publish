@@ -85,34 +85,36 @@
 
 ;;; SSH dispatch
 
-(defun org-django-publish--build-command (config payload)
-  "Build the SSH command string from CONFIG and JSON PAYLOAD."
+(defun org-django-publish--build-command (config)
+  "Build the SSH command string from CONFIG. Reads JSON from stdin."
   (let* ((host (alist-get 'host config))
          (path (alist-get 'path config))
          (venv (alist-get 'venv config))
          (python (concat venv "/bin/python"))
-         (manage (concat path "/manage.py"))
-         (escaped (shell-quote-argument payload)))
-    (format "ssh %s \"%s %s publish_article %s\""
-            host python manage escaped)))
+         (manage (concat path "/manage.py")))
+    (format "ssh %s '%s %s publish_article --stdin'"
+            host python manage)))
 
 (defun org-django-publish--dispatch (config article)
-  "Send ARTICLE to the Django site described by CONFIG."
+  "Send ARTICLE to the Django site described by CONFIG via stdin."
   (let* ((payload (json-encode article))
-         (cmd (org-django-publish--build-command config payload))
+         (cmd (org-django-publish--build-command config))
          (buf (get-buffer-create "*org-django-publish*")))
+    (with-current-buffer buf (erase-buffer))
     (message "Publishing '%s'..." (plist-get article :title))
-    (make-process
-     :name "org-django-publish"
-     :buffer buf
-     :command (list "bash" "-c" cmd)
-     :sentinel (lambda (proc event)
-                 (if (string= event "finished\n")
-                     (message "✓ Published: %s [%s]"
-                              (plist-get article :slug)
-                              (plist-get article :status))
-                   (message "✗ Publish failed — see *org-django-publish* buffer")
-                   (display-buffer buf))))))
+    (let ((proc (make-process
+                 :name "org-django-publish"
+                 :buffer buf
+                 :command (list "bash" "-c" cmd)
+                 :sentinel (lambda (proc event)
+                             (if (string= event "finished\n")
+                                 (message "✓ Published: %s [%s]"
+                                          (plist-get article :slug)
+                                          (plist-get article :status))
+                               (message "✗ Publish failed — see *org-django-publish* buffer")
+                               (display-buffer buf))))))
+      (process-send-string proc payload)
+      (process-send-eof proc))))
 
 ;;; Entry point
 
